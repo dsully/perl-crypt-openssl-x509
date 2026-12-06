@@ -1,8 +1,12 @@
 
-use Test::More tests => 60;
+use Test::More tests => 72;
 
 BEGIN { use_ok('Crypt::OpenSSL::X509') };
 
+##################
+# certs/vsign1.pem
+# $x509
+##################
 ok(my $x509 = Crypt::OpenSSL::X509->new_from_file('certs/vsign1.pem'), 'new_from_file()');
 
 ok($x509->serial() eq '325033CF50D156F35C81AD655C4FC825', 'serial()');
@@ -34,6 +38,15 @@ if (Crypt::OpenSSL::X509::OPENSSL_VERSION_NUMBER >= 0x10000000) {
   ok($x509->issuer_hash() eq '2edf7016', 'issuer_hash()');
 }
 
+like(my $pubkey = $x509->pubkey(), qr/-----BEGIN RSA PUBLIC KEY-----/, "Correct public key format") ;
+like($pubkey, qr/ZW4MsNBWhBiHmgabEKFz37RYOWtuwfYV1aioP6oSBo0xrH/, "RSA Public Key matches");
+like($x509->notBefore(), qr/Jan 29 00:00:00 1996 GMT/, "Not Before date matches");
+like($x509->notAfter(), qr/Jan  7 23:59:59 2020 GMT/, "Not After date matches");
+
+##################
+# certs/thawte.pem
+# $x509
+##################
 ok($x509 = Crypt::OpenSSL::X509->new_from_file('certs/thawte.pem'), 'new_from_file()');
 
 ok($x509->email() eq 'server-certs@thawte.com', 'email()');
@@ -57,17 +70,10 @@ ok($$exts{'2.5.29.19'}->is_critical(), 'basic constraints is critical');
 ok($$exts{'2.5.29.19'}->basicC('ca'), 'basicConstraints CA: TRUE 2.4.1');
 ok($$exts{'2.5.29.19'}->as_string() eq $$exts{'2.5.29.19'}->to_string(), 'as_string is an alias of to_string');
 
-ok($x509_b = Crypt::OpenSSL::X509->new_from_file('certs/balt.pem'), 'new_from_file()');
-ok($x509_b->has_extension_oid('2.5.29.14'), 'has_extension_oid(2.5.29.14)');
-
-ok(my $exts_b = $x509_b->extensions_by_name(), 'extensions_by_name()');
-ok(not($$exts_b{'subjectKeyIdentifier'}->is_critical()), 'subjectKeyIdentifier not critical');
-my $subkeyid = (join ':', map{sprintf '%X', ord($_)} split //, $$exts_b{'subjectKeyIdentifier'}->keyid_data());
-ok($subkeyid eq 'E5:9D:59:30:82:47:58:CC:AC:FA:8:54:36:86:7B:3A:B5:4:4D:F0', 'Extension{subjectKeyID}->keyid_data()');
-
-ok($$exts_b{'keyUsage'}->is_critical(), 'keyUsage is critical');
-my %key_hash = $$exts_b{'keyUsage'}->hash_bit_string();
-ok($key_hash{'Certificate Sign'}, 'Extension->hash_bit_string()');
+like(my $pubkey_a = $x509->pubkey(), qr/-----BEGIN RSA PUBLIC KEY-----/, "Correct public key format") ;
+like($pubkey_a, qr/UGbTBuFRkC6VLAYttNmZ7iagxEOM/, "RSA Public Key matches");
+like($x509->notBefore(), qr/Aug  1 00:00:00 1996 GMT/, "Not Before date matches");
+like($x509->notAfter(), qr/Dec 31 23:59:59 2020 GMT/, "Not After date matches");
 
 isa_ok($x509->subject_name(), 'Crypt::OpenSSL::X509::Name', 'subject_name()');
 isa_ok($x509->issuer_name(), 'Crypt::OpenSSL::X509::Name', 'issuer_name()');
@@ -92,6 +98,31 @@ isa_ok($x509->subject_name()->get_entry_by_type('ST'),'Crypt::OpenSSL::X509::Nam
 ok($x509->subject_name()->get_entry_by_type('ST')->is_printableString(),'Name_Entry->is_printableString');
 ok(not($x509->subject_name()->get_entry_by_type('ST')->is_asn1_type(Crypt::OpenSSL::X509::V_ASN1_UTF8STRING)),'Name_Entry->is_asn1_type');
 
+##################
+# certs/balt.pem
+# $x509_b
+##################
+ok($x509_b = Crypt::OpenSSL::X509->new_from_file('certs/balt.pem'), 'new_from_file()');
+ok($x509_b->has_extension_oid('2.5.29.14'), 'has_extension_oid(2.5.29.14)');
+
+ok(my $exts_b = $x509_b->extensions_by_name(), 'extensions_by_name()');
+ok(not($$exts_b{'subjectKeyIdentifier'}->is_critical()), 'subjectKeyIdentifier not critical');
+my $subkeyid = (join ':', map{sprintf '%X', ord($_)} split //, $$exts_b{'subjectKeyIdentifier'}->keyid_data());
+ok($subkeyid eq 'E5:9D:59:30:82:47:58:CC:AC:FA:8:54:36:86:7B:3A:B5:4:4D:F0', 'Extension{subjectKeyID}->keyid_data()');
+
+ok($$exts_b{'keyUsage'}->is_critical(), 'keyUsage is critical');
+my %key_hash = $$exts_b{'keyUsage'}->hash_bit_string();
+ok($key_hash{'Certificate Sign'}, 'Extension->hash_bit_string()');
+
+like(my $pubkey_b = $x509_b->pubkey(), qr/-----BEGIN RSA PUBLIC KEY-----/, "Correct public key format") ;
+like($pubkey_b, qr/2hLrOOshncBBKwFSe4h30xyPx7q5iLVqC/, "RSA Public Key matches");
+like($x509_b->notBefore(), qr/May 12 18:46:00 2000 GMT/, "Not Before date matches");
+like($x509_b->notAfter(), qr/May 12 23:59:00 2025 GMT/, "Not After date matches");
+
+##################
+# certs/balt.pem
+# $x509
+##################
 # Check new_from_string / as_string round trip.
 {
   my $x509 = Crypt::OpenSSL::X509->new_from_string(
@@ -102,6 +133,10 @@ ok(not($x509->subject_name()->get_entry_by_type('ST')->is_asn1_type(Crypt::OpenS
   ok($x509->serial() eq '020000B9', 'serial()');
 }
 
+##################
+# certs/smime.pem
+# $x509
+##################
 ok($x509 = Crypt::OpenSSL::X509->new_from_file('certs/smime.pem'), 'new_from_file()');
 
 ok($x509->email() eq 'altuser@mpi-sws.org user@mpi-sws.org user@mpi-sws.de', 'email()');
