@@ -345,11 +345,20 @@ Certificate version as a string.
 
 =item sig_alg_name
 
-Signature algorithm name as a string.
+Signature algorithm name as a string, for example C<sha256WithRSAEncryption>,
+C<ecdsa-with-SHA384> or C<ML-DSA-65>.
 
 =item key_alg_name
 
-Public key algorithm name as a string.
+Public key algorithm name as a string, for example C<rsaEncryption>,
+C<id-ecPublicKey>, C<ED25519> or C<ML-DSA-65>.
+
+=item pubkey_type
+
+Lower-cased OpenSSL name of the public key type: C<rsa>, C<dsa>, C<ec>,
+C<ed25519>, C<ed448>, C<ml-dsa-44>, C<ml-dsa-65>, C<ml-dsa-87>,
+C<slh-dsa-sha2-128s> and so on. Returns undef when the key cannot be
+decoded by the linked OpenSSL.
 
 =item curve
 
@@ -381,7 +390,11 @@ Return the modulus for an RSA public key as a string of hex digits. For DSA and 
 
 =item bit_length ( )
 
-Return the length of the modulus as a number of bits.
+Size of the public key in bits as reported by OpenSSL: the modulus for
+RSA, C<p> for DSA, the group order for EC, 256 for Ed25519, 456 for
+Ed448, and the public key length for ML-DSA and SLH-DSA (for example
+15616 for ML-DSA-65). For post-quantum keys this is not a security
+strength.
 
 =item fingerprint_md5 ( )
 
@@ -403,7 +416,11 @@ Given an offset in seconds, will the certificate be expired? Returns True if the
 
 =item pubkey ( )
 
-Return the RSA, DSA, or EC public key.
+Return the public key as PEM. RSA keys are returned in PKCS#1 form
+(C<BEGIN RSA PUBLIC KEY>); every other key type is returned as a
+SubjectPublicKeyInfo (C<BEGIN PUBLIC KEY>), the same output as
+C<openssl x509 -pubkey -noout>. ML-DSA and SLH-DSA keys require
+OpenSSL 3.5 or later; Ed25519 and Ed448 require 1.1.1 or later.
 
 =item num_extensions ( )
 

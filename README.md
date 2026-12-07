@@ -132,11 +132,20 @@ On request:
 
 - sig\_alg\_name
 
-    Signature algorithm name as a string.
+    Signature algorithm name as a string, for example `sha256WithRSAEncryption`,
+    `ecdsa-with-SHA384` or `ML-DSA-65`.
 
 - key\_alg\_name
 
-    Public key algorithm name as a string.
+    Public key algorithm name as a string, for example `rsaEncryption`,
+    `id-ecPublicKey`, `ED25519` or `ML-DSA-65`.
+
+- pubkey\_type
+
+    Lower-cased OpenSSL name of the public key type: `rsa`, `dsa`, `ec`,
+    `ed25519`, `ed448`, `ml-dsa-44`, `ml-dsa-65`, `ml-dsa-87`,
+    `slh-dsa-sha2-128s` and so on. Returns undef when the key cannot be
+    decoded by the linked OpenSSL.
 
 - curve
 
@@ -163,7 +172,11 @@ On request:
 
 - bit\_length ( )
 
-    Return the length of the modulus as a number of bits.
+    Size of the public key in bits as reported by OpenSSL: the modulus for
+    RSA, `p` for DSA, the group order for EC, 256 for Ed25519, 456 for
+    Ed448, and the public key length for ML-DSA and SLH-DSA (for example
+    15616 for ML-DSA-65). For post-quantum keys this is not a security
+    strength.
 
 - fingerprint\_md5 ( )
 - fingerprint\_sha1 ( )
@@ -180,7 +193,11 @@ On request:
 
 - pubkey ( )
 
-    Return the RSA, DSA, or EC public key.
+    Return the public key as PEM. RSA keys are returned in PKCS#1 form
+    (`BEGIN RSA PUBLIC KEY`); every other key type is returned as a
+    SubjectPublicKeyInfo (`BEGIN PUBLIC KEY`), the same output as
+    `openssl x509 -pubkey -noout`. ML-DSA and SLH-DSA keys require
+    OpenSSL 3.5 or later; Ed25519 and Ed448 require 1.1.1 or later.
 
 - num\_extensions ( )
 
