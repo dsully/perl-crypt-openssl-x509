@@ -347,6 +347,19 @@ static const char *get_pkey_type_by_name(EVP_PKEY *pkey, char *buf, size_t len) 
 #ifndef OPENSSL_NO_EC
     case EVP_PKEY_EC:  name = "EC";  break;
 #endif
+    /* Spell these the way the 3.x provider type names do, so callers see
+     * the same pubkey_type on every version.  The short names from
+     * OBJ_nid2sn() would give rsassa-pss, dhkeyagreement and
+     * dhpublicnumber instead. */
+#ifdef EVP_PKEY_RSA_PSS
+    case EVP_PKEY_RSA_PSS: name = "RSA-PSS"; break;
+#endif
+#ifndef OPENSSL_NO_DH
+    case EVP_PKEY_DH:  name = "DH";  break;
+#ifdef EVP_PKEY_DHX
+    case EVP_PKEY_DHX: name = "DHX"; break;
+#endif
+#endif
     default:
       /* OBJ_nid2sn(NID_undef) is the string "UNDEF", not NULL */
       name = EVP_PKEY_id(pkey) == NID_undef ? NULL : OBJ_nid2sn(EVP_PKEY_id(pkey));
