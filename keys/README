@@ -1,0 +1,88 @@
+Crypt::OpenSSL::X509 test keys
+==============================
+
+These are the private keys behind the self-signed test certificates in
+certs/.  They exist only so the test fixtures can be re-issued, for
+example to extend an expiry date or to add an extension, without
+changing the public keys the tests assert on.
+
+They have never been used for anything else and must not be.
+
+Do not report these keys as a security vulnerability.  They are
+deliberately published test material with no protected use.
+
+Key to certificate map
+----------------------
+
+  keys/                     certs/                        algorithm
+  ------------------------  ----------------------------  -------------------
+  dsa-2048.key              dsa-2048.pem                  DSA 2048, SHA-256
+  ed25519.key               ed25519.pem                   Ed25519
+  ed448.key                 ed448.pem                     Ed448
+  ml-dsa-44.key             ml-dsa-44.pem                 ML-DSA-44
+                            ml-dsa-44-key-rsa-sig.pem     ML-DSA-44 key,
+                                                          sha256WithRSA sig
+  ml-dsa-65.key             ml-dsa-65.pem                 ML-DSA-65
+                            (also signs rsa-key-ml-dsa-65-sig.pem)
+  ml-dsa-87.key             ml-dsa-87.pem                 ML-DSA-87
+  rsa-leaf.key              rsa-key-ml-dsa-65-sig.pem     RSA 2048 key,
+                                                          ML-DSA-65 sig
+  slh-dsa-sha2-128f.key     slh-dsa-sha2-128f.pem         SLH-DSA-SHA2-128f
+  slh-dsa-sha2-128s.key     slh-dsa-sha2-128s.pem         SLH-DSA-SHA2-128s
+  slh-dsa-shake-256s.key    slh-dsa-shake-256s.pem        SLH-DSA-SHAKE-256s
+
+rsa-leaf.key has two roles.  It is the subject key of
+rsa-key-ml-dsa-65-sig.pem, and it was also used as a throwaway
+"RSA test CA" to sign ml-dsa-44-key-rsa-sig.pem.  That CA certificate
+was not kept; only the leaf it signed is in certs/.
+
+The older fixtures in certs/ (balt, metacpan, smime, thawte, thawte-ec,
+turk, vsign1, multiple-san-types, broken-utf8) are real or third-party
+certificates and have no key here.
+
+How the fixtures were generated
+-------------------------------
+
+The post-quantum and EdDSA certificates were created with the OpenSSL
+3.5.5 command line, following the script in gen.sh at the repository
+root.  ML-DSA and SLH-DSA need OpenSSL 3.5 or later; Ed25519 and Ed448
+need 1.1.1 or later; DSA works on every supported version.
+
+All of them share:
+
+  subject   /C=CA/ST=New Brunswick/L=Moncton/O=Crypt-OpenSSL-X509/CN=<ALG> self-signed
+  validity  2026-01-01T00:00:00Z to 2056-01-01T00:00:00Z
+  SAN       DNS:<lower-cased algorithm>.example.com   (self-signed ones only)
+
+The fixed validity window keeps checkend() and notAfter() tests stable
+until 2056.
+
+Re-issuing a certificate
+------------------------
+
+Reusing the key here keeps the following test expectations valid:
+pubkey, pubkey_type, bit_length, key_alg_name, subject, issuer,
+subject_hash, issuer_hash and subjectAltName.
+
+Re-issuing always changes the serial number and every fingerprint, and
+changes the dates if you move them.  After re-issuing, regenerate those
+values with the openssl command line and update the matching table in
+t/x509-ml-dsa.t, t/x509-slh-dsa.t, t/x509-eddsa.t or t/x509-dsa.t.
+Do not generate a new key unless you also intend to update the pubkey
+expectations.
+
+Example, extending ed25519.pem by another thirty years:
+
+  openssl req -new -x509 -key keys/ed25519.key \
+      -subj "/C=CA/ST=New Brunswick/L=Moncton/O=Crypt-OpenSSL-X509/CN=ED25519 self-signed" \
+      -not_before 20260101000000Z -not_after 20860101000000Z \
+      -addext "subjectAltName=DNS:ed25519.example.com" \
+      -addext "keyUsage=critical,digitalSignature" \
+      -out certs/ed25519.pem
+  openssl x509 -in certs/ed25519.pem -noout -serial -fingerprint -sha256
+
+Distribution
+------------
+
+These keys are development material and are not needed to run the test
+suite.  They should not be shipped in the CPAN tarball.
