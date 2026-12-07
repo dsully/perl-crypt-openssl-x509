@@ -731,6 +731,13 @@ bit_length(x509)
     } else {
       /* Ed25519/Ed448 on 1.1.1, or anything else without a legacy accessor */
       length = EVP_PKEY_bits(pkey);
+#ifdef EVP_PKEY_ED25519
+      /* The legacy ecx method in 1.1.1 and LibreSSL reports the X25519
+       * figure (253) for Ed25519 as well.  An Ed25519 public key is 32
+       * bytes, and OpenSSL 3.x reports 256; return the same here. */
+      if (EVP_PKEY_base_id(pkey) == EVP_PKEY_ED25519)
+        length = 256;
+#endif
       if (length <= 0) {
         EVP_PKEY_free(pkey);
         croak("Unknown public key type");
