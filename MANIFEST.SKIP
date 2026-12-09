@@ -33,4 +33,4 @@ CLAUDE.md
 ; Test-fixture private keys and the script that (re)issues the algorithm
 ; test certificates. Development material only; the tests read certs/.
 ^keys/
-^gen\.sh$
+^maint/gen-test-certs\.sh$

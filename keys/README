@@ -44,9 +44,10 @@ How the fixtures were generated
 -------------------------------
 
 The post-quantum and EdDSA certificates were created with the OpenSSL
-3.5.5 command line, following the script in gen.sh at the repository
-root.  ML-DSA and SLH-DSA need OpenSSL 3.5 or later; Ed25519 and Ed448
-need 1.1.1 or later; DSA works on every supported version.
+3.5.5 command line, following the script maint/gen-test-certs.sh in the
+repository (run it from any directory; it changes to the repository
+root itself). ML-DSA and SLH-DSA need OpenSSL 3.5 or later; Ed25519 and
+Ed448 need 1.1.1 or later; DSA works on every supported version.
 
 All of them share:
 

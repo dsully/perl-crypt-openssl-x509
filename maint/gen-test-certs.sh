@@ -4,7 +4,8 @@
 # mixed key/signature certificates.  See keys/README for the key map.
 #
 # Requires OpenSSL >= 3.5 (ML-DSA and SLH-DSA in the default provider;
-# -not_before/-not_after arrived in 3.4).  Run from the repository root.
+# -not_before/-not_after arrived in 3.4).  Lives in maint/ and changes to
+# the repository root itself, so it can be run from any directory.
 #
 # Existing private keys in keys/ are REUSED, never regenerated, so a
 # re-run keeps every public key, and with it the pubkey, pubkey_type,
@@ -15,6 +16,10 @@
 # printed at the end.  Delete a key first only if you really want a new
 # public key.
 set -eu
+
+# Resolve certs/ and keys/ against the repository root (the parent of
+# this script's directory) rather than the caller's cwd.
+cd "$(dirname "$0")/.."
 
 openssl version
 NOT_BEFORE=20260101000000Z
