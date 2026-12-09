@@ -2,9 +2,6 @@
 #include "perl.h"
 #include "XSUB.h"
 
-#include <ctype.h>
-#include <string.h>
-
 #include <openssl/asn1.h>
 #include <openssl/objects.h>
 #include <openssl/bio.h>
@@ -371,7 +368,7 @@ static const char *get_pkey_type_by_name(EVP_PKEY *pkey, char *buf, size_t len) 
     return NULL;
 
   for (i = 0; i < len - 1 && name[i] != '\0'; i++)
-    buf[i] = (char)tolower((unsigned char)name[i]);
+    buf[i] = toLOWER(name[i]);
   buf[i] = '\0';
 
   return buf;
