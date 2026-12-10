@@ -29,3 +29,8 @@ CLAUDE.md
 ^\d+-review\.md$
 ^\.superpowers/
 ^docs/superpowers/
+
+; Test-fixture private keys and the script that (re)issues the algorithm
+; test certificates. Development material only; the tests read certs/.
+^keys/
+^maint/gen-test-certs\.sh$

@@ -235,6 +235,21 @@ static const char *ssl_error(void) {
   return SvPV(sv, l);
 }
 
+/* X509_get_pubkey() wrapper.  On failure the library leaves an entry on
+ * the error queue (EVP_R_DECODE_ERROR on 3.0-3.4 for a key type it
+ * cannot decode, such as ML-DSA).  Drop it so it does not surface in a
+ * later, unrelated ssl_error() message.
+ *
+ * get_pubkey() croaks, if pkey == NULL. */
+static EVP_PKEY *get_pubkey(X509 *x509) {
+  EVP_PKEY *pkey = X509_get_pubkey(x509);
+  if (pkey == NULL) {
+    ERR_clear_error();
+    croak("Public key is unavailable\n");
+  }
+  return pkey;
+}
+
 /* Make a scalar ref to a class object */
 static SV* sv_make_ref(const char* class, void* object) {
   SV* rv;
@@ -329,6 +344,49 @@ static HV* hv_exts(X509* x509, int no_name) {
   }
 
   return RETVAL;
+}
+
+static const char *get_pkey_type_by_name(EVP_PKEY *pkey, char *buf, size_t len) {
+  const char *name;
+  size_t i;
+
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+  name = EVP_PKEY_get0_type_name(pkey);
+#else
+  switch (EVP_PKEY_base_id(pkey)) {
+    case EVP_PKEY_RSA: name = "RSA"; break;
+    case EVP_PKEY_DSA: name = "DSA"; break;
+#ifndef OPENSSL_NO_EC
+    case EVP_PKEY_EC:  name = "EC";  break;
+#endif
+    /* Spell these the way the 3.x provider type names do, so callers see
+     * the same pubkey_type on every version.  The short names from
+     * OBJ_nid2sn() would give rsassa-pss, dhkeyagreement and
+     * dhpublicnumber instead. */
+#ifdef EVP_PKEY_RSA_PSS
+    case EVP_PKEY_RSA_PSS: name = "RSA-PSS"; break;
+#endif
+#ifndef OPENSSL_NO_DH
+    case EVP_PKEY_DH:  name = "DH";  break;
+#ifdef EVP_PKEY_DHX
+    case EVP_PKEY_DHX: name = "DHX"; break;
+#endif
+#endif
+    default:
+      /* OBJ_nid2sn(NID_undef) is the string "UNDEF", not NULL */
+      name = EVP_PKEY_id(pkey) == NID_undef ? NULL : OBJ_nid2sn(EVP_PKEY_id(pkey));
+      break;
+  }
+#endif
+
+  if (name == NULL || len == 0)
+    return NULL;
+
+  for (i = 0; i < len - 1 && name[i] != '\0'; i++)
+    buf[i] = toLOWER(name[i]);
+  buf[i] = '\0';
+
+  return buf;
 }
 
 MODULE = Crypt::OpenSSL::X509    PACKAGE = Crypt::OpenSSL::X509
@@ -634,62 +692,29 @@ bit_length(x509)
 
   PREINIT:
   EVP_PKEY *pkey;
-  const DSA *dsa_pkey;
-  const RSA *rsa_pkey;
-  const EC_KEY *ec_pkey;
-  const BIGNUM *p;
-  const BIGNUM *n;
   int length;
 
   CODE:
-  pkey = X509_extract_key(x509);
-  if (pkey == NULL) {
-    EVP_PKEY_free(pkey);
-    croak("Public key is unavailable\n");
-  }
+  pkey = get_pubkey(x509);
 
-  switch(EVP_PKEY_base_id(pkey)) {
-    case EVP_PKEY_RSA:
-      rsa_pkey = EVP_PKEY_get0_RSA(pkey);
-      RSA_get0_key(rsa_pkey, &n, NULL, NULL);
-      length = BN_num_bits(n);
-      break;
-    case EVP_PKEY_DSA:
-      dsa_pkey = EVP_PKEY_get0_DSA(pkey);
-      DSA_get0_pqg(dsa_pkey, &p, NULL, NULL);
-      length = BN_num_bits(p);
-      break;
-#ifndef OPENSSL_NO_EC
-    case EVP_PKEY_EC:
-    {
-      const EC_GROUP *group;
-      BIGNUM* ec_order;
-      ec_order = BN_new();
-      if ( !ec_order ) {
-        EVP_PKEY_free(pkey);
-        croak("Could not malloc bignum");
-      }
-      ec_pkey = EVP_PKEY_get0_EC_KEY(pkey);
-      if ( (group = EC_KEY_get0_group(ec_pkey)) == NULL) {
-        EVP_PKEY_free(pkey);
-        croak("No EC group");
-      }
-      /* */
-      if (!EC_GROUP_get_order(group, ec_order, NULL)) {
-        EVP_PKEY_free(pkey);
-        croak("Could not get ec-group order");
-      }
-      length = BN_num_bits(ec_order);
-      /* */
-      BN_free(ec_order);
-      break;
-    }
+  /* Every version computes the same figure per key type: modulus bits for
+   * RSA, p bits for DSA, group order bits for EC, and the pkey method's own
+   * answer for everything else (Ed448, DH, ML-DSA, ...).  A type with no
+   * bits method yields 0. */
+  length = EVP_PKEY_bits(pkey);
+#if OPENSSL_VERSION_NUMBER < 0x30000000L && defined(EVP_PKEY_ED25519)
+  /* The legacy ecx method in 1.1.1 and LibreSSL reports the X25519 figure
+   * (253) for Ed25519 as well.  An Ed25519 public key is 32 bytes, and
+   * OpenSSL 3.x reports 256; return the same here. */
+  if (EVP_PKEY_base_id(pkey) == EVP_PKEY_ED25519)
+    length = 256;
 #endif
-    default:
-      EVP_PKEY_free(pkey);
-      croak("Unknown public key type");
+  if (length <= 0) {
+    EVP_PKEY_free(pkey);
+    croak("Unknown public key type");
   }
 
+  EVP_PKEY_free(pkey);
   RETVAL = newSVuv(length);
 
   OUTPUT:
@@ -709,11 +734,7 @@ curve(x509)
   if ( x509 ) {} /* fix unused variable warning. */
   croak("OpenSSL without EC-support");
 #else
-  pkey = X509_extract_key(x509);
-  if (pkey == NULL) {
-    EVP_PKEY_free(pkey);
-    croak("Public key is unavailable\n");
-  }
+  pkey = get_pubkey(x509);
   if ( EVP_PKEY_base_id(pkey) == EVP_PKEY_EC ) {
     const EC_GROUP *group;
     const EC_KEY *ec_pkey;
@@ -751,15 +772,8 @@ modulus(x509)
 
   CODE:
 
-  pkey = X509_extract_key(x509);
+  pkey = get_pubkey(x509);
   bio  = sv_bio_create();
-
-  if (pkey == NULL) {
-
-    BIO_free_all(bio);
-    EVP_PKEY_free(pkey);
-    croak("Modulus is unavailable\n");
-  }
 
   pkey_id = EVP_PKEY_base_id(pkey);
   if (pkey_id == EVP_PKEY_RSA) {
@@ -825,17 +839,10 @@ exponent(x509)
   pub_exponent = 1
 
   CODE:
-  pkey = X509_get_pubkey(x509);
+  pkey = get_pubkey(x509);
   bio  = sv_bio_create();
 
-  /* Silence warning */
-  if (ix)
-
-  if (pkey == NULL) {
-    BIO_free_all(bio);
-    EVP_PKEY_free(pkey);
-    croak("Exponent is unavailable\n");
-  }
+  PERL_UNUSED_VAR(ix);
 
   if (EVP_PKEY_base_id(pkey) == EVP_PKEY_RSA) {
     const RSA *rsa_pkey;
@@ -931,51 +938,26 @@ pubkey(x509)
   EVP_PKEY *pkey;
   BIO *bio;
   int pkey_id;
+  int ret;
 
   CODE:
 
-  pkey = X509_get_pubkey(x509);
+  pkey = get_pubkey(x509);
   bio  = sv_bio_create();
-
-  if (pkey == NULL) {
-
-    BIO_free_all(bio);
-    EVP_PKEY_free(pkey);
-    croak("Public Key is unavailable\n");
-  }
 
   pkey_id = EVP_PKEY_base_id(pkey);
   if (pkey_id == EVP_PKEY_RSA) {
     const RSA *rsa_pkey;
-
     rsa_pkey = EVP_PKEY_get0_RSA(pkey);
-    PEM_write_bio_RSAPublicKey(bio, rsa_pkey);
-
-  } else if (pkey_id == EVP_PKEY_DSA) {
-    const DSA *dsa_pkey;
-
-    dsa_pkey = EVP_PKEY_get0_DSA(pkey);
-    /* In openssl v3, EVP_PKEY_get0_DSA came to return "const DSA*" type.
-     * However PEM_write_bio_DSA_PUBKEY still needs non-const DSA*.
-     * So we should force to cast dsa_pkey to "DSA*" here.
-     */
-    PEM_write_bio_DSA_PUBKEY(bio, (DSA*)dsa_pkey);
-#ifndef OPENSSL_NO_EC
-  } else if (pkey_id == EVP_PKEY_EC ) {
-    const EC_KEY *ec_pkey;
-
-    ec_pkey = EVP_PKEY_get0_EC_KEY(pkey);
-    /* In openssl v3, EVP_PKEY_get0_EC_KEY came to return "const EC_KEY*" type.
-     * However PEM_write_bio_EC_PUBKEY still needs non-const EC_KEY*.
-     * So we should force to cast ec_pkey to "EC_KEY*" here.
-     */
-    PEM_write_bio_EC_PUBKEY(bio, (EC_KEY*)ec_pkey);
-#endif
+    ret = PEM_write_bio_RSAPublicKey(bio, rsa_pkey);
   } else {
+    ret = PEM_write_bio_PUBKEY(bio, pkey);
+  }
 
+  if (ret != 1) {
     BIO_free_all(bio);
     EVP_PKEY_free(pkey);
-    croak("Wrong Algorithm type\n");
+    croak("Unable to write Public Key\n");
   }
 
   EVP_PKEY_free(pkey);
@@ -990,25 +972,21 @@ pubkey_type(x509)
         Crypt::OpenSSL::X509 x509;
     PREINIT:
         EVP_PKEY *pkey;
-	int pkey_id;
+        char buf[64];
     CODE:
-        RETVAL=NULL;
+        RETVAL = NULL;
         pkey = X509_get_pubkey(x509);
 
-        if(!pkey)
-            XSRETURN_UNDEF;
-
-	pkey_id = EVP_PKEY_base_id(pkey);
-        if (pkey_id == EVP_PKEY_DSA) {
-            RETVAL="dsa";
-
-        } else if (pkey_id == EVP_PKEY_RSA) {
-            RETVAL="rsa";
-#ifndef OPENSSL_NO_EC
-        } else if (pkey_id == EVP_PKEY_EC ) {
-            RETVAL="ec";
-#endif
+        if (pkey == NULL) {
+          ERR_clear_error();
+          XSRETURN_UNDEF;
         }
+
+        RETVAL = get_pkey_type_by_name(pkey, buf, sizeof buf);
+        EVP_PKEY_free(pkey);
+
+        if (RETVAL == NULL)
+            XSRETURN_UNDEF;
 
     OUTPUT:
     RETVAL
@@ -1526,7 +1504,6 @@ get_entry_by_type(name, type, lastpos = -1)
 
   OUTPUT:
   RETVAL
-
 
 MODULE = Crypt::OpenSSL::X509    PACKAGE = Crypt::OpenSSL::X509::Name_Entry
 
