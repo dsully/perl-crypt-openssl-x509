@@ -1,6 +1,6 @@
 # Revision history for Perl extension Crypt::OpenSSL::X509
 
-## 2.1.6 UNRELEASED
+## 2.1.6 2026-12-10
 
 - Applied PR [#157](https://github.com/dsully/perl-crypt-openssl-x509/pull/157) adding support for Ed25519, Ed448, ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) certificates. `pubkey()` now returns any public key OpenSSL can decode: RSA keys are still returned in PKCS#1 form (`BEGIN RSA PUBLIC KEY`), and every other key type is returned as SubjectPublicKeyInfo (`BEGIN PUBLIC KEY`). DSA and EC output is unchanged. Key types that previously croaked with "Wrong Algorithm type" are now returned, and a failed write croaks with "Unable to write Public Key". `pubkey_type()` now returns the lower-cased OpenSSL key type name (`ed25519`, `ed448`, `ml-dsa-65`, `slh-dsa-sha2-128s`, `rsa-pss` and so on) instead of undef for anything other than RSA, DSA and EC, with the same spelling on OpenSSL 1.x and 3.x. `bit_length()` now uses OpenSSL's own figure (`EVP_PKEY_bits()`) on every OpenSSL version and works for every key type OpenSSL can decode. RSA, DSA and EC results are unchanged, Ed25519 reports 256 on all versions, and for ML-DSA and SLH-DSA it reports the public key length, which is not a security strength. ML-DSA and SLH-DSA require OpenSSL 3.5 or later, and Ed25519 and Ed448 require 1.1.1 or later. Contributed by @timlegge
 
