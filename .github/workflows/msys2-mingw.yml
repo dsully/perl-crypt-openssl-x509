@@ -3,12 +3,8 @@ name: msys2-mingw
 on:
   push:
     branches:
-      - '*'
-    tags-ignore:
-      - '*'
+      - master
   pull_request:
-    branches:
-      - '*'
 
 permissions:
   contents: read

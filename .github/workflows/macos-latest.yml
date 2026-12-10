@@ -4,9 +4,7 @@ name: macos-latest
 on:
   push:
     branches:
-      - '*'
-    tags-ignore:
-      - '*'
+      - master
   pull_request:
 
 permissions:
