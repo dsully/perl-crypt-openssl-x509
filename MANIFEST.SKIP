@@ -28,7 +28,10 @@ CLAUDE.md
 ^(feedback|patch)-\d+\.md$
 ^\d+-review\.md$
 ^\.superpowers/
-^docs/superpowers/
+
+; Project documentation (code reviews, TODO, plans). Repository-only
+; material, not part of the CPAN distribution.
+^docs/
 
 ; Test-fixture private keys and the script that (re)issues the algorithm
 ; test certificates. Development material only; the tests read certs/.
