@@ -10,5 +10,6 @@ on 'configure' => sub {
 };
 
 on 'test' => sub {
+  requires 'Test::More', '0.88';
   requires 'Test::Pod', '>= 1.00';
 };
