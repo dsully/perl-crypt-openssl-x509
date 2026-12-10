@@ -235,6 +235,21 @@ static const char *ssl_error(void) {
   return SvPV(sv, l);
 }
 
+/* X509_get_pubkey() wrapper.  On failure the library leaves an entry on
+ * the error queue (EVP_R_DECODE_ERROR on 3.0-3.4 for a key type it
+ * cannot decode, such as ML-DSA).  Drop it so it does not surface in a
+ * later, unrelated ssl_error() message.
+ *
+ * get_pubkey() croaks, if pkey == NULL. */
+static EVP_PKEY *get_pubkey(X509 *x509) {
+  EVP_PKEY *pkey = X509_get_pubkey(x509);
+  if (pkey == NULL) {
+    ERR_clear_error();
+    croak("Public key is unavailable\n");
+  }
+  return pkey;
+}
+
 /* Make a scalar ref to a class object */
 static SV* sv_make_ref(const char* class, void* object) {
   SV* rv;
@@ -680,10 +695,7 @@ bit_length(x509)
   int length;
 
   CODE:
-  pkey = X509_extract_key(x509);
-  if (pkey == NULL) {
-    croak("Public key is unavailable\n");
-  }
+  pkey = get_pubkey(x509);
 
   /* Every version computes the same figure per key type: modulus bits for
    * RSA, p bits for DSA, group order bits for EC, and the pkey method's own
@@ -722,11 +734,7 @@ curve(x509)
   if ( x509 ) {} /* fix unused variable warning. */
   croak("OpenSSL without EC-support");
 #else
-  pkey = X509_extract_key(x509);
-  if (pkey == NULL) {
-    EVP_PKEY_free(pkey);
-    croak("Public key is unavailable\n");
-  }
+  pkey = get_pubkey(x509);
   if ( EVP_PKEY_base_id(pkey) == EVP_PKEY_EC ) {
     const EC_GROUP *group;
     const EC_KEY *ec_pkey;
@@ -764,15 +772,8 @@ modulus(x509)
 
   CODE:
 
-  pkey = X509_extract_key(x509);
+  pkey = get_pubkey(x509);
   bio  = sv_bio_create();
-
-  if (pkey == NULL) {
-
-    BIO_free_all(bio);
-    EVP_PKEY_free(pkey);
-    croak("Modulus is unavailable\n");
-  }
 
   pkey_id = EVP_PKEY_base_id(pkey);
   if (pkey_id == EVP_PKEY_RSA) {
@@ -838,17 +839,10 @@ exponent(x509)
   pub_exponent = 1
 
   CODE:
-  pkey = X509_get_pubkey(x509);
+  pkey = get_pubkey(x509);
   bio  = sv_bio_create();
 
-  /* Silence warning */
-  if (ix)
-
-  if (pkey == NULL) {
-    BIO_free_all(bio);
-    EVP_PKEY_free(pkey);
-    croak("Exponent is unavailable\n");
-  }
+  PERL_UNUSED_VAR(ix);
 
   if (EVP_PKEY_base_id(pkey) == EVP_PKEY_RSA) {
     const RSA *rsa_pkey;
@@ -948,15 +942,8 @@ pubkey(x509)
 
   CODE:
 
-  pkey = X509_get_pubkey(x509);
+  pkey = get_pubkey(x509);
   bio  = sv_bio_create();
-
-  if (pkey == NULL) {
-
-    BIO_free_all(bio);
-    EVP_PKEY_free(pkey);
-    croak("Public Key is unavailable\n");
-  }
 
   pkey_id = EVP_PKEY_base_id(pkey);
   if (pkey_id == EVP_PKEY_RSA) {
@@ -990,8 +977,10 @@ pubkey_type(x509)
         RETVAL = NULL;
         pkey = X509_get_pubkey(x509);
 
-        if (pkey == NULL)
-            XSRETURN_UNDEF;
+        if (pkey == NULL) {
+          ERR_clear_error();
+          XSRETURN_UNDEF;
+        }
 
         RETVAL = get_pkey_type_by_name(pkey, buf, sizeof buf);
         EVP_PKEY_free(pkey);
