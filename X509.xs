@@ -684,77 +684,23 @@ bit_length(x509)
   if (pkey == NULL) {
     croak("Public key is unavailable\n");
   }
-#if OPENSSL_VERSION_NUMBER >= 0x30000000L
-  /* Works for every provider-loadable key: modulus bits for RSA, p bits
-   * for DSA, order bits for EC, and OpenSSL's figure for ML-DSA etc. */
-  length = EVP_PKEY_get_bits(pkey);
+
+  /* Every version computes the same figure per key type: modulus bits for
+   * RSA, p bits for DSA, group order bits for EC, and the pkey method's own
+   * answer for everything else (Ed448, DH, ML-DSA, ...).  A type with no
+   * bits method yields 0. */
+  length = EVP_PKEY_bits(pkey);
+#if OPENSSL_VERSION_NUMBER < 0x30000000L && defined(EVP_PKEY_ED25519)
+  /* The legacy ecx method in 1.1.1 and LibreSSL reports the X25519 figure
+   * (253) for Ed25519 as well.  An Ed25519 public key is 32 bytes, and
+   * OpenSSL 3.x reports 256; return the same here. */
+  if (EVP_PKEY_base_id(pkey) == EVP_PKEY_ED25519)
+    length = 256;
+#endif
   if (length <= 0) {
     EVP_PKEY_free(pkey);
     croak("Unknown public key type");
   }
-#else
-  {
-    char buf[64];
-    const char *type = get_pkey_type_by_name(pkey, buf, sizeof buf);
-
-    if (type == NULL) {
-      EVP_PKEY_free(pkey);
-      croak("Unknown public key type");
-    }
-
-    if (strcmp(type, "rsa") == 0) {
-      const RSA *rsa_pkey;
-      const BIGNUM *n;
-      rsa_pkey = EVP_PKEY_get0_RSA(pkey);
-      RSA_get0_key(rsa_pkey, &n, NULL, NULL);
-      length = BN_num_bits(n);
-    } else if (strcmp(type, "dsa") == 0) {
-      const DSA *dsa_pkey;
-      const BIGNUM *p;
-      dsa_pkey = EVP_PKEY_get0_DSA(pkey);
-      DSA_get0_pqg(dsa_pkey, &p, NULL, NULL);
-      length = BN_num_bits(p);
-#ifndef OPENSSL_NO_EC
-    } else if (strcmp(type, "ec") == 0) {
-      const EC_KEY *ec_pkey;
-      const EC_GROUP *group;
-      BIGNUM* ec_order;
-      ec_order = BN_new();
-      if ( !ec_order ) {
-        EVP_PKEY_free(pkey);
-        croak("Could not malloc bignum");
-      }
-      ec_pkey = EVP_PKEY_get0_EC_KEY(pkey);
-      if ( (group = EC_KEY_get0_group(ec_pkey)) == NULL) {
-        BN_free(ec_order);
-        EVP_PKEY_free(pkey);
-        croak("No EC group");
-      }
-      if (!EC_GROUP_get_order(group, ec_order, NULL)) {
-        BN_free(ec_order);
-        EVP_PKEY_free(pkey);
-        croak("Could not get ec-group order");
-      }
-      length = BN_num_bits(ec_order);
-      BN_free(ec_order);
-#endif
-    } else {
-      /* Ed25519/Ed448 on 1.1.1, or anything else without a legacy accessor */
-      length = EVP_PKEY_bits(pkey);
-#ifdef EVP_PKEY_ED25519
-      /* The legacy ecx method in 1.1.1 and LibreSSL reports the X25519
-       * figure (253) for Ed25519 as well.  An Ed25519 public key is 32
-       * bytes, and OpenSSL 3.x reports 256; return the same here. */
-      if (EVP_PKEY_base_id(pkey) == EVP_PKEY_ED25519)
-        length = 256;
-#endif
-      if (length <= 0) {
-        EVP_PKEY_free(pkey);
-        croak("Unknown public key type");
-      }
-    }
-  }
-#endif
 
   EVP_PKEY_free(pkey);
   RETVAL = newSVuv(length);
