@@ -1,4 +1,4 @@
-use Test::More tests => 39;
+use Test::More;
 
 BEGIN { use_ok('Crypt::OpenSSL::X509') };
 
@@ -22,4 +22,4 @@ foreach my $file (@files) {
   }
 }
 
-
+done_testing();
