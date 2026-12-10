@@ -192,9 +192,10 @@ my %WriteMakefileArgs = (
     "version" => "0.77"
   },
   "TEST_REQUIRES" => {
+    "Test::More" => "0.88",
     "Test::Pod" => "1.00"
   },
-  "VERSION" => "2.1.5",
+  "VERSION" => "2.1.6",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -207,6 +208,7 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Convert::ASN1" => "0.33",
+  "Test::More" => "0.88",
   "Test::Pod" => "1.00",
   "version" => "0.77"
 );
