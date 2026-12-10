@@ -3,12 +3,8 @@ name: cygwin
 on:
   push:
     branches:
-      - '*'
-    tags-ignore:
-      - '*'
+      - master
   pull_request:
-    branches:
-      - '*'
 env:
   CYGWIN_NOWINPATH: 1
 
