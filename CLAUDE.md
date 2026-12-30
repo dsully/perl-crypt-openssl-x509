@@ -77,7 +77,7 @@ Test: `Test::Pod`
 
 ## CI Platforms
 
-GitHub Actions workflows cover: macOS (OpenSSL 3, via Homebrew), Windows (Strawberry Perl via chocolatey), Cygwin, and MSYS2/MinGW. All run `perl Makefile.PL && make && make test`.
+GitHub Actions workflows cover: Linux (the official `perl` images, 5.14 to 5.42), macOS (OpenSSL 3, via Homebrew), Windows (Strawberry Perl via chocolatey), Cygwin, and MSYS2/MinGW. All run `perl Makefile.PL && make && make test`.
 
 A separate `zizmor.yml` workflow runs [zizmor](https://docs.zizmor.sh/) static analysis on the workflows themselves. Before committing changes to `.github/workflows/`, run `zizmor --pedantic .github/workflows/` (`brew install zizmor`) — it must report zero findings. Convention: pin every third-party Action to a commit SHA with the *most specific* release tag as a trailing comment (`uses: actions/checkout@<sha> # v4.2.0`, never a floating major alias like `# v4`).
 

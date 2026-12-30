@@ -1,0 +1,77 @@
+name: linux
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perl:
+    name: linux (perl ${{ matrix.perl-version }})
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pinned by digest; Dependabot does not update these.
+        include:
+          - perl-version: '5.14'
+            image: 'perl:5.14-buster@sha256:21171e4d8839f510a179e3dab25b22d9b784dce99a176e5f2fde99ec3f6f55db'
+          - perl-version: '5.16'
+            image: 'perl:5.16-buster@sha256:dcc1dccbf7a1259fc7e14da6463e37fc369dbfe55800090fdf8dd2f8c9b663de'
+          - perl-version: '5.18'
+            image: 'perl:5.18-buster@sha256:708db9aa3c47f46ea896ddec1677cc3055c90ac6313e0798b81aaf446eab9796'
+          - perl-version: '5.20'
+            image: 'perl:5.20-buster@sha256:21baae42eec30c2784114b1c6c1e7754f598278031e005541d38f77ad457e39a'
+          - perl-version: '5.22'
+            image: 'perl:5.22-buster@sha256:52b402bb0954d423e855d9c306e19621c975a17c64b68bf8bace5a231e2ab039'
+          - perl-version: '5.24'
+            image: 'perl:5.24-buster@sha256:8b23212a06770dbf2a74c440498d9808570d26f8e8124b3563a5110cc29dc24d'
+          - perl-version: '5.26'
+            image: 'perl:5.26@sha256:782dcd48bab11e07a017af09c1a6f54d34dbe1e262d82936f43f0e5d21055c38'
+          - perl-version: '5.28'
+            image: 'perl:5.28@sha256:ea32a5f68acaff16478b6522397dac6eb1434c94d0340810c09a45757b814c72'
+          - perl-version: '5.30'
+            image: 'perl:5.30@sha256:757ea29cf8cccb69b696c5d5e88d93e440b5c0bb8edd4de8dd6f31921fab796b'
+          - perl-version: '5.32'
+            image: 'perl:5.32@sha256:0878b332b373da22b2128db1251ab5eea32adce7b36eb6e41a7f71b42374a943'
+          - perl-version: '5.34'
+            image: 'perl:5.34@sha256:6beebc97f4b6779637a112b3f0a5ecbbe25b1392cd1db8f0c0018bde9ad4c067'
+          - perl-version: '5.36'
+            image: 'perl:5.36@sha256:4a7dcd778e99d7766a245107a5ebbd2d55ac8355560deea633f1ee52768440ac'
+          - perl-version: '5.38'
+            image: 'perl:5.38@sha256:587c0c65838dca2fa760e0a0ab169f7260894f208e68f38535ca644f397470c7'
+          - perl-version: '5.40'
+            image: 'perl:5.40@sha256:080a20dce0d021e5c001f945557a45111652250670507a1df6ba976d1303c6c6'
+          - perl-version: '5.42'
+            image: 'perl:5.42@sha256:6813c28f98c148359403dfde8c5afbb91ffeb39b761832352377fb477bdfc270'
+
+    # The official images ship cpanm, a compiler and the OpenSSL headers.
+    container:
+      image: ${{ matrix.image }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Perl dependencies with cpanm
+        run: cpanm --notest --with-configure --cpanfile cpanfile --installdeps .
+
+      - name: Build Module
+        run: |
+          perl Makefile.PL
+          make
+
+      - name: Run Tests
+        run: make test
