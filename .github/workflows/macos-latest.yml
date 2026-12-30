@@ -30,13 +30,9 @@ jobs:
           persist-credentials: false
       - name: install dependencies
         run: |
-          brew install openssl@3
+          brew install openssl@3 cpanminus
       - name: Install Perl dependencies with cpanm
-        uses: perl-actions/install-with-cpanm@8ec40bce95c287169e8c13551e5e49d0185ce955 # v2.2
-        with:
-          cpanfile: "cpanfile"
-          args: "--with-configure"
-          sudo: false
+        run: cpanm --notest --with-configure --cpanfile cpanfile --installdeps .
       - name: perl -V
         run: perl -V
 
